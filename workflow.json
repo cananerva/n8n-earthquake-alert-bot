@@ -1,0 +1,421 @@
+{
+  "name": "Deprem Uyarı Botu",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Zamanlama ve ayarlar\nKonum, yarıçap, en küçük büyüklük ve Telegram sohbet kimliği **Ayarlar** düğümünden değiştirilir.",
+        "width": 440,
+        "height": 520,
+        "color": 7
+      },
+      "id": "14dfa4fc-a40a-596d-8e09-53fb35279227",
+      "name": "Not 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Veri kaynağı\nÖnce AFAD denenir. AFAD üç denemede de yanıt vermezse USGS devreye girer.",
+        "width": 640,
+        "height": 520,
+        "color": 7
+      },
+      "id": "0a3b3595-6277-52a8-b987-a375f3bbb83f",
+      "name": "Not 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Filtre, tekrar kontrolü ve bildirim\nDaha önce bildirilen depremler tekrar gönderilmez.",
+        "width": 900,
+        "height": 520,
+        "color": 7
+      },
+      "id": "66e67255-0e9b-5ffc-91b2-bdb300aeac78",
+      "name": "Not 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "cc7fd85b-dd29-5831-aeb5-436668b3f7db",
+      "name": "Her 5 Dakikada Bir",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cc91190f-816f-5af2-a25d-2dbf6a133c13",
+              "name": "minBuyukluk",
+              "value": 4,
+              "type": "number"
+            },
+            {
+              "id": "f393bd60-8c90-51e4-9ddf-ed49882c09d4",
+              "name": "merkezEnlem",
+              "value": 41.0082,
+              "type": "number"
+            },
+            {
+              "id": "a06c0eac-495c-50f6-9a6f-eaf24a3da900",
+              "name": "merkezBoylam",
+              "value": 28.9784,
+              "type": "number"
+            },
+            {
+              "id": "ad28f562-1c49-50ea-a6b3-689bc4b7ca58",
+              "name": "yaricapKm",
+              "value": 500,
+              "type": "number"
+            },
+            {
+              "id": "d88b8659-7d0b-5645-949a-0b82d301cf5b",
+              "name": "geriyeBakisDakika",
+              "value": 120,
+              "type": "number"
+            },
+            {
+              "id": "8b7ee014-867c-5acb-a85b-a61efe8c7b0c",
+              "name": "telegramChatId",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "b4d04823-4e2a-5781-8ea4-367308840df9",
+      "name": "Ayarlar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        200,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://servisnet.afad.gov.tr/apigateway/deprem/apiv2/event/filter",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "start",
+              "value": "={{ $now.toUTC().minus({ minutes: $json.geriyeBakisDakika }).toFormat(\"yyyy-MM-dd'T'HH:mm:ss\") }}"
+            },
+            {
+              "name": "end",
+              "value": "={{ $now.toUTC().toFormat(\"yyyy-MM-dd'T'HH:mm:ss\") }}"
+            },
+            {
+              "name": "minmag",
+              "value": "={{ $json.minBuyukluk }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "15b43903-33e2-50a5-b0f6-4cbc9e29740d",
+      "name": "AFAD Verisini Al",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://earthquake.usgs.gov/fdsnws/event/1/query",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "format",
+              "value": "geojson"
+            },
+            {
+              "name": "starttime",
+              "value": "={{ $now.toUTC().minus({ minutes: $('Ayarlar').first().json.geriyeBakisDakika }).toFormat(\"yyyy-MM-dd'T'HH:mm:ss\") }}"
+            },
+            {
+              "name": "endtime",
+              "value": "={{ $now.toUTC().toFormat(\"yyyy-MM-dd'T'HH:mm:ss\") }}"
+            },
+            {
+              "name": "minmagnitude",
+              "value": "={{ $('Ayarlar').first().json.minBuyukluk }}"
+            },
+            {
+              "name": "latitude",
+              "value": "={{ $('Ayarlar').first().json.merkezEnlem }}"
+            },
+            {
+              "name": "longitude",
+              "value": "={{ $('Ayarlar').first().json.merkezBoylam }}"
+            },
+            {
+              "name": "maxradiuskm",
+              "value": "={{ $('Ayarlar').first().json.yaricapKm }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "86f07fb9-e2ff-5c50-b9e3-5904f28f022e",
+      "name": "USGS Verisini Al",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// AFAD sayilari metin olarak, tarihi UTC (saat dilimi eki olmadan) dondurur.\nreturn $input.all()\n  .filter(({ json }) => json.eventID)\n  .map(({ json: d }) => ({\n    json: {\n      kaynak: 'AFAD',\n      id: `AFAD:${d.eventID}`,\n      buyukluk: Number(d.magnitude),\n      tur: d.type,\n      yer: d.location,\n      enlem: Number(d.latitude),\n      boylam: Number(d.longitude),\n      derinlikKm: Number(d.depth),\n      zaman: DateTime.fromISO(d.date, { zone: 'utc' }).toISO(),\n    },\n  }));"
+      },
+      "id": "4057d6ea-4f0e-5da9-8279-255f1fcf9840",
+      "name": "AFAD Verisini Dönüştür",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// USGS yaniti tek bir GeoJSON nesnesidir; koordinat sirasi [boylam, enlem, derinlik].\nconst depremler = $input.first().json.features ?? [];\nreturn depremler.map((f) => {\n  const [boylam, enlem, derinlikKm] = f.geometry.coordinates;\n  return {\n    json: {\n      kaynak: 'USGS',\n      id: `USGS:${f.id}`,\n      buyukluk: f.properties.mag,\n      tur: f.properties.magType,\n      yer: f.properties.place,\n      enlem,\n      boylam,\n      derinlikKm,\n      zaman: DateTime.fromMillis(f.properties.time, { zone: 'utc' }).toISO(),\n    },\n  };\n});"
+      },
+      "id": "4bd6cc23-8319-5f88-8411-1c82b3a7ff58",
+      "name": "USGS Verisini Dönüştür",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { minBuyukluk, merkezEnlem, merkezBoylam, yaricapKm } = $('Ayarlar').first().json;\n\n// Haversine: iki koordinat arasindaki kus ucusu mesafe (km)\nfunction mesafe(enlem1, boylam1, enlem2, boylam2) {\n  const rad = (derece) => (derece * Math.PI) / 180;\n  const a =\n    Math.sin(rad(enlem2 - enlem1) / 2) ** 2 +\n    Math.cos(rad(enlem1)) * Math.cos(rad(enlem2)) * Math.sin(rad(boylam2 - boylam1) / 2) ** 2;\n  return 2 * 6371 * Math.asin(Math.sqrt(a));\n}\n\nreturn $input.all()\n  .map(({ json }) => ({\n    json: { ...json, mesafeKm: Math.round(mesafe(merkezEnlem, merkezBoylam, json.enlem, json.boylam)) },\n  }))\n  .filter(({ json }) => json.buyukluk >= minBuyukluk && json.mesafeKm <= yaricapKm)\n  .sort((a, b) => a.json.zaman.localeCompare(b.json.zaman));"
+      },
+      "id": "e1c65287-76ad-592e-992d-b620c230e62d",
+      "name": "Büyüklük ve Mesafe Filtresi",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.id }}",
+        "options": {}
+      },
+      "id": "79acd3f9-232c-5a92-a6f0-829c16ae81e9",
+      "name": "Bildirilenleri Ele",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const kacis = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nreturn $input.all().map(({ json: d }) => {\n  const saat = DateTime.fromISO(d.zaman).setZone('Europe/Istanbul').toFormat('dd.MM.yyyy HH:mm:ss');\n  const mesaj = [\n    `<b>Deprem: ${d.buyukluk.toFixed(1)} ${kacis(d.tur)}</b>`,\n    kacis(d.yer),\n    '',\n    `Zaman: ${saat} (TSİ)`,\n    `Derinlik: ${d.derinlikKm.toFixed(1)} km`,\n    `Merkeze uzaklık: ${d.mesafeKm} km`,\n    `Kaynak: ${d.kaynak}`,\n    `<a href=\"https://www.google.com/maps?q=${d.enlem},${d.boylam}\">Haritada göster</a>`,\n  ].join('\\n');\n  return { json: { ...d, mesaj } };\n});"
+      },
+      "id": "34d62e6a-b339-5140-9929-70e74eaa2e2a",
+      "name": "Mesajı Hazırla",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Ayarlar').first().json.telegramChatId }}",
+        "text": "={{ $json.mesaj }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "b87a7803-6d17-56fa-84b3-8f770676758e",
+      "name": "Telegram'a Gönder",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1780,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "webhookId": "32f6d98a-a24d-5460-95eb-27a3421d898d"
+    }
+  ],
+  "connections": {
+    "Her 5 Dakikada Bir": {
+      "main": [
+        [
+          {
+            "node": "Ayarlar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ayarlar": {
+      "main": [
+        [
+          {
+            "node": "AFAD Verisini Al",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AFAD Verisini Al": {
+      "main": [
+        [
+          {
+            "node": "AFAD Verisini Dönüştür",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "USGS Verisini Al",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "USGS Verisini Al": {
+      "main": [
+        [
+          {
+            "node": "USGS Verisini Dönüştür",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AFAD Verisini Dönüştür": {
+      "main": [
+        [
+          {
+            "node": "Büyüklük ve Mesafe Filtresi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "USGS Verisini Dönüştür": {
+      "main": [
+        [
+          {
+            "node": "Büyüklük ve Mesafe Filtresi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Büyüklük ve Mesafe Filtresi": {
+      "main": [
+        [
+          {
+            "node": "Bildirilenleri Ele",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bildirilenleri Ele": {
+      "main": [
+        [
+          {
+            "node": "Mesajı Hazırla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mesajı Hazırla": {
+      "main": [
+        [
+          {
+            "node": "Telegram'a Gönder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Istanbul"
+  },
+  "active": false
+}
